@@ -110,6 +110,14 @@ datahub-frontend:
     #         - path:
     #             type: PathPrefix
     #             value: /
+    #     # /mcp streams responses and may run for minutes: give it longer timeouts.
+    #     - matches:
+    #         - path:
+    #             type: PathPrefix
+    #             value: /mcp
+    #       timeouts:
+    #         request: 600s
+    #         backendRequest: 600s
   defaultUserCredentials: {}
     # randomAdminPassword: true
     # You can also set specific passwords for default users
@@ -1322,6 +1330,8 @@ global:
     # <frontend host>/mcp through the frontend. false removes it, and /mcp answers 404.
     ai:
       enabled: true
+      # Where the frontend sends /mcp. Empty: http://<release>-datahub-ai-service:9005.
+      serviceUrl: ""
 
     ## Enables always emitting a MCL even when no changes are detected. Used for Time Based Lineage when no changes occur.
     alwaysEmitChangeLog: false

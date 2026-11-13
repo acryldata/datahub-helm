@@ -305,6 +305,7 @@ spec:
             - name: AUTH_COOKIE_SECURE
               value: "{{ .secure }}"
           {{- end }}
+            {{- include "datahub-frontend.aiServiceEnvs" . | nindent 12 }}
           {{- with .Values.extraEnvs }}
             {{- toYaml . | nindent 12 }}
           {{- end }}

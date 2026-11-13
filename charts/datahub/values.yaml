@@ -152,6 +152,28 @@ acryl-datahub-actions:
   serviceAccount:
     create: false
 
+# Serves MCP at <frontend host>/mcp, proxied by the frontend. Turned on and off by
+# global.datahub.ai.enabled. All settings: subcharts/datahub-ai-service/values.yaml.
+datahub-ai-service:
+  image:
+    repository: acryldata/datahub-ai-service
+    # tag: "v1.9.0" # defaults to .global.datahub.version
+  mcp:
+    # sse (default) streams responses; json returns one body, for proxies that can't stream.
+    responseMode: sse
+    # Unset by default. false turns off the MCP tools that change metadata.
+    # mutationsOverride: false
+  # A revoked token keeps working on /mcp for up to this long.
+  tokenCacheTtlSeconds: 300
+  resources:
+    limits:
+      memory: 1Gi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  serviceAccount:
+    create: false
+
 datahub-mae-consumer:
   image:
     repository: acryldata/datahub-mae-consumer
@@ -1295,6 +1317,11 @@ global:
       #    secret: <secret value>
       #    signingKey: <signing key value>
       #    salt: <salt value>
+
+    # DataHub's AI service (the datahub-ai-service subchart), which serves MCP at
+    # <frontend host>/mcp through the frontend. false removes it, and /mcp answers 404.
+    ai:
+      enabled: true
 
     ## Enables always emitting a MCL even when no changes are detected. Used for Time Based Lineage when no changes occur.
     alwaysEmitChangeLog: false

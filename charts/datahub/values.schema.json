@@ -378,6 +378,91 @@
         "resources"
       ]
     },
+    "datahub-ai-service": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "object",
+          "properties": {
+            "repository": {
+              "type": "string"
+            },
+            "tag": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "mcp": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "responseMode": {
+              "type": "string",
+              "enum": ["sse", "json"]
+            },
+            "mutationsOverride": {
+              "type": ["boolean", "null"],
+              "description": "Unset: the service's default. false turns off the MCP tools that change metadata (TOOLS_IS_MUTATION_ENABLED=false)."
+            }
+          }
+        },
+        "gmsUrl": {
+          "type": "string"
+        },
+        "authMode": {
+          "type": "string",
+          "enum": ["auto", "required"]
+        },
+        "tokenCacheTtlSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "allowedHosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowedOrigins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "trustedProxies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "telemetry": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "usageEvents": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "networkPolicy": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
     "datahub-mae-consumer": {
       "type": "object",
       "properties": {
@@ -2733,6 +2818,16 @@
                 "tokenService",
                 "provisionSecrets"
               ]
+            },
+            "ai": {
+              "type": "object",
+              "description": "DataHub's AI service (datahub-ai-service subchart), which serves MCP at <frontend host>/mcp through the frontend.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Deploy datahub-ai-service and point the frontend's /mcp at it. false: /mcp answers 404."
+                }
+              }
             },
             "alwaysEmitChangeLog": {
               "type": "boolean"

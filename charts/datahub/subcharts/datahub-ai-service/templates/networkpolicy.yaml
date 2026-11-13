@@ -1,0 +1,71 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "datahub-ai-service.fullname" . }}
+  labels:
+    {{- include "datahub-ai-service.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "datahub-ai-service.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # The frontend, which proxies /mcp.
+    - from:
+        - podSelector:
+            {{- if $np.frontendPodSelector }}
+            {{- toYaml $np.frontendPodSelector | nindent 12 }}
+            {{- else }}
+            matchLabels:
+              app.kubernetes.io/name: datahub-frontend
+              app.kubernetes.io/instance: {{ .Release.Name }}
+            {{- end }}
+      ports:
+        - port: http
+          protocol: TCP
+    {{- if $np.prometheus.enabled }}
+    {{- if not $np.prometheus.from }}
+    {{- fail "datahub-ai-service.networkPolicy.prometheus.from must list Prometheus's pods or namespace" }}
+    {{- end }}
+    - from:
+        {{- toYaml $np.prometheus.from | nindent 8 }}
+      ports:
+        - port: http
+          protocol: TCP
+    {{- end }}
+    {{- with $np.extraIngress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  egress:
+    # GMS, which every tool call goes to.
+    - to:
+        {{- if $np.gms.to }}
+        {{- toYaml $np.gms.to | nindent 8 }}
+        {{- else }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: datahub-gms
+              app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- end }}
+      ports:
+        {{- toYaml $np.gms.ports | nindent 8 }}
+    # Cluster DNS: GMS and the trusted proxies are looked up by name.
+    - to:
+        {{- toYaml $np.dns.to | nindent 8 }}
+      ports:
+        {{- toYaml $np.dns.ports | nindent 8 }}
+    {{- if and .Values.telemetry.enabled $np.telemetry.to }}
+    # Telemetry, only where it has been allowed explicitly.
+    - to:
+        {{- toYaml $np.telemetry.to | nindent 8 }}
+      ports:
+        {{- toYaml $np.telemetry.ports | nindent 8 }}
+    {{- end }}
+    {{- with $np.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}

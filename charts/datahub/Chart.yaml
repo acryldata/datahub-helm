@@ -34,6 +34,10 @@ dependencies:
     version: 0.3.14
     repository: file://./subcharts/acryl-datahub-actions
     condition: acryl-datahub-actions.enabled
+  - name: datahub-ai-service
+    version: 0.1.0
+    repository: file://./subcharts/datahub-ai-service
+    condition: global.datahub.ai.enabled
 maintainers:
   - name: DataHub
     email: datahub@acryl.io

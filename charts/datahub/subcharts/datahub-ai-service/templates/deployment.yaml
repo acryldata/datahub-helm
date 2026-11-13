@@ -1,0 +1,190 @@
+{{- if not (has .Values.mcp.responseMode (list "sse" "json")) }}
+{{- fail (printf "datahub-ai-service.mcp.responseMode must be sse or json, not %v" .Values.mcp.responseMode) }}
+{{- end }}
+{{- if not (has .Values.authMode (list "auto" "required")) }}
+{{- fail (printf "datahub-ai-service.authMode must be auto or required, not %v" .Values.authMode) }}
+{{- end }}
+{{- $hostsConfigMap := include "datahub-ai-service.hostsConfigMapName" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "datahub-ai-service.fullname" . }}
+  labels:
+    {{- include "datahub-ai-service.labels" . | nindent 4 }}
+    {{- range $key, $val := .Values.extraLabels }}
+    {{ $key }}: {{ $val | quote }}
+    {{- end }}
+  {{- with .Values.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if not .Values.hpa.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "datahub-ai-service.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "datahub-ai-service.selectorLabels" . | nindent 8 }}
+        {{- range $key, $value := .Values.global.podLabels }}
+        {{ $key }}: {{ $value | quote }}
+        {{- end }}
+        {{- range $key, $value := .Values.extraPodLabels }}
+        {{ $key }}: {{ $value | quote }}
+        {{- end }}
+    spec:
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "datahub-ai-service.serviceAccountName" . }}
+      # The service never calls the Kubernetes API.
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if .Values.priorityClassName }}
+      priorityClassName: {{ .Values.priorityClassName | quote }}
+      {{- end }}
+      {{- with .Values.extraInitContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        # readOnlyRootFilesystem: Python and the SDK write temporary files here.
+        - name: tmp
+          emptyDir: {}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: {{ include "datahub-ai-service.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.image.command }}
+          command: {{ .Values.image.command | toRawJson }}
+          {{- end }}
+          {{- if .Values.image.args }}
+          args: {{ .Values.image.args | toRawJson }}
+          {{- end }}
+          {{- with .Values.lifecycle }}
+          lifecycle:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.containerPort }}
+              protocol: TCP
+          # /health never calls GMS, so a GMS outage doesn't restart or unready these pods;
+          # /mcp answers 503 until GMS is back.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: {{ .Values.livenessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.livenessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.livenessProbe.failureThreshold }}
+            timeoutSeconds: {{ .Values.livenessProbe.timeoutSeconds }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: {{ .Values.readinessProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
+            failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
+            timeoutSeconds: {{ .Values.readinessProbe.timeoutSeconds }}
+          env:
+            - name: DATAHUB_GMS_URL
+              value: {{ include "datahub-ai-service.gmsUrl" . | quote }}
+            - name: DATAHUB_AI_HOST
+              value: "0.0.0.0"
+            - name: DATAHUB_AI_PORT
+              value: {{ .Values.service.containerPort | quote }}
+            - name: DATAHUB_AI_MCP_ENABLED
+              value: {{ .Values.mcp.enabled | quote }}
+            - name: DATAHUB_AI_MCP_RESPONSE_MODE
+              value: {{ .Values.mcp.responseMode | quote }}
+            {{- if kindIs "bool" .Values.mcp.mutationsOverride }}
+            - name: TOOLS_IS_MUTATION_ENABLED
+              value: {{ .Values.mcp.mutationsOverride | quote }}
+            {{- end }}
+            - name: DATAHUB_AI_AUTH_MODE
+              value: {{ .Values.authMode | quote }}
+            - name: DATAHUB_MCP_TOKEN_CACHE_TTL_SECONDS
+              value: {{ .Values.tokenCacheTtlSeconds | quote }}
+            {{- with .Values.gmsTimeoutSeconds }}
+            - name: DATAHUB_AI_GMS_TIMEOUT_SECONDS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.toolTimeLimitSeconds }}
+            - name: DATAHUB_AI_TOOL_TIME_LIMIT_SECONDS
+              value: {{ . | quote }}
+            {{- end }}
+            - name: DATAHUB_AI_TRUSTED_PROXIES
+              value: {{ include "datahub-ai-service.trustedProxies" . | quote }}
+            # Explicit lists win; otherwise the frontend's hostnames, which the datahub chart
+            # publishes in a ConfigMap. Without either, the service's localhost defaults apply.
+            - name: DATAHUB_AI_ALLOWED_HOSTS
+              {{- if .Values.allowedHosts }}
+              value: {{ join "," .Values.allowedHosts | quote }}
+              {{- else }}
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ $hostsConfigMap }}
+                  key: allowedHosts
+                  optional: true
+              {{- end }}
+            - name: DATAHUB_AI_ALLOWED_ORIGINS
+              {{- if .Values.allowedOrigins }}
+              value: {{ join "," .Values.allowedOrigins | quote }}
+              {{- else }}
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ $hostsConfigMap }}
+                  key: allowedOrigins
+                  optional: true
+              {{- end }}
+            - name: DATAHUB_TELEMETRY_ENABLED
+              value: {{ .Values.telemetry.enabled | quote }}
+            - name: DATAHUB_AI_USAGE_EVENTS_ENABLED
+              value: {{ .Values.usageEvents.enabled | quote }}
+            {{- with .Values.extraEnvs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+        {{- with .Values.extraSidecars }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with default .Values.global.nodeSelector .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with default .Values.global.tolerations .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

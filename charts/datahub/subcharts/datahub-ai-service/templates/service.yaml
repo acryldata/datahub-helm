@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "datahub-ai-service.fullname" . }}
+  labels:
+    {{- include "datahub-ai-service.labels" . | nindent 4 }}
+    {{- range $key, $val := .Values.service.extraLabels }}
+    {{ $key }}: {{ $val | quote }}
+    {{- end }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "datahub-ai-service.selectorLabels" . | nindent 4 }}

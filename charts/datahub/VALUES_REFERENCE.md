@@ -1305,6 +1305,18 @@ GMS-only, opt-in cache for domain/container/glossary hierarchies and group membe
 <td>Enable metadata service authentication.</td>
 </tr>
 <tr>
+<td><code>global.datahub.ai.enabled</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Deploy the <code>datahub-ai-service</code> subchart, which serves MCP at <code>&lt;frontend host&gt;/mcp</code>, and set the frontend's <code>DATAHUB_AI_SERVICE_URL</code>. <code>false</code> removes both, and <code>/mcp</code> answers 404.</td>
+</tr>
+<tr>
+<td><code>global.datahub.ai.serviceUrl</code></td>
+<td>string</td>
+<td><code></code></td>
+<td>Where the frontend sends <code>/mcp</code>. Empty: <code>http://&lt;release&gt;-datahub-ai-service:9005</code>.</td>
+</tr>
+<tr>
 <td><code>global.datahub.metadata_service_authentication.systemClientId</code></td>
 <td>string</td>
 <td><code>__datahub_system</code></td>
@@ -1725,6 +1737,30 @@ GMS-only, opt-in cache for domain/container/glossary hierarchies and group membe
 <td>TLS configuration for frontend ingress.</td>
 </tr>
 <tr>
+<td><code>datahub-frontend.ingress.httproute.rules[].timeouts</code></td>
+<td>object</td>
+<td><code></code></td>
+<td>Gateway API timeouts (<code>request</code>, <code>backendRequest</code>) for the rule. Give a <code>/mcp</code> rule at least 600s; MCP responses stream and a tool call may run for minutes.</td>
+</tr>
+<tr>
+<td><code>datahub-frontend.aiProxy.timeoutSeconds</code></td>
+<td>integer</td>
+<td><code></code></td>
+<td>Longest wait for datahub-ai-service's response headers on <code>/mcp</code> (<code>DATAHUB_AI_PROXY_TIMEOUT_SECONDS</code>). Empty: 600.</td>
+</tr>
+<tr>
+<td><code>datahub-frontend.aiProxy.streamIdleTimeoutSeconds</code></td>
+<td>integer</td>
+<td><code></code></td>
+<td>A streamed <code>/mcp</code> response that sends nothing for this long is closed (<code>DATAHUB_AI_PROXY_STREAM_IDLE_TIMEOUT_SECONDS</code>). Empty: 600.</td>
+</tr>
+<tr>
+<td><code>datahub-frontend.aiProxy.maxInFlight</code></td>
+<td>integer</td>
+<td><code></code></td>
+<td>Concurrent <code>/mcp</code> calls per frontend pod, separate from the UI's limit (<code>DATAHUB_AI_PROXY_MAX_IN_FLIGHT</code>). Empty: 128.</td>
+</tr>
+<tr>
 <td><code>datahub-frontend.defaultUserCredentials.randomAdminPassword</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
@@ -1878,6 +1914,239 @@ GMS-only, opt-in cache for domain/container/glossary hierarchies and group membe
 <td>string</td>
 <td><code>256Mi</code></td>
 <td>Memory request for actions pods.</td>
+</tr>
+</tbody>
+</table>
+
+## datahub-ai-service Subchart Values
+
+Serves MCP at <code>&lt;frontend host&gt;/mcp</code> through the frontend. Switched by <code>global.datahub.ai.enabled</code>. See the chart README, section "MCP server (datahub-ai-service)", for proxy timeouts and NetworkPolicy.
+
+<table>
+<thead>
+<tr>
+<th>Configuration Path</th>
+<th>Type</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>datahub-ai-service.image.repository</code></td>
+<td>string</td>
+<td><code>acryldata/datahub-ai-service</code></td>
+<td>Docker image repository.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.image.tag</code></td>
+<td>string</td>
+<td><code></code></td>
+<td>Docker image tag. Defaults to <code>global.datahub.version</code>.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.replicaCount</code></td>
+<td>integer</td>
+<td><code>1</code></td>
+<td>Replicas when the HPA is off.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.mcp.enabled</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Serve MCP at <code>/mcp</code> (<code>DATAHUB_AI_MCP_ENABLED</code>).</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.mcp.responseMode</code></td>
+<td>string</td>
+<td><code>sse</code></td>
+<td><code>sse</code> streams each response; <code>json</code> returns one body, for proxies that can't stream (<code>DATAHUB_AI_MCP_RESPONSE_MODE</code>).</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.mcp.mutationsOverride</code></td>
+<td>boolean</td>
+<td><code></code></td>
+<td>Unset keeps the service's default. <code>false</code> turns off the MCP tools that change metadata (<code>TOOLS_IS_MUTATION_ENABLED=false</code>).</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.gmsUrl</code></td>
+<td>string</td>
+<td><code></code></td>
+<td>GMS base URL (<code>DATAHUB_GMS_URL</code>). Empty: built from <code>global.datahub.gms</code> (host defaults to <code>&lt;release&gt;-datahub-gms</code>) plus <code>global.basePath.gms</code> when base paths are on.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.authMode</code></td>
+<td>string</td>
+<td><code>auto</code></td>
+<td><code>auto</code> follows GMS; <code>required</code> serves <code>/mcp</code> only while GMS auth is on (<code>DATAHUB_AI_AUTH_MODE</code>).</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.tokenCacheTtlSeconds</code></td>
+<td>number</td>
+<td><code>300</code></td>
+<td>How long a verified token is trusted before GMS checks it again (<code>DATAHUB_MCP_TOKEN_CACHE_TTL_SECONDS</code>). A revoked token keeps working on <code>/mcp</code> for up to this long.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.gmsTimeoutSeconds</code></td>
+<td>number</td>
+<td><code></code></td>
+<td>Timeout for each request to GMS (<code>DATAHUB_AI_GMS_TIMEOUT_SECONDS</code>). Empty: 30.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.toolTimeLimitSeconds</code></td>
+<td>number</td>
+<td><code></code></td>
+<td>How long one tool call may keep calling GMS (<code>DATAHUB_AI_TOOL_TIME_LIMIT_SECONDS</code>). Empty: 300.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.allowedHosts</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>Hosts <code>/mcp</code> answers while GMS auth is off (<code>DATAHUB_AI_ALLOWED_HOSTS</code>). Empty: the frontend's Ingress hosts and HTTPRoute hostnames (wildcards skipped) plus localhost, read at start.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.allowedOrigins</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>Origins <code>/mcp</code> accepts while GMS auth is off (<code>DATAHUB_AI_ALLOWED_ORIGINS</code>). Empty: the same hostnames over http and https.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.trustedProxies</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>Peers (IPs, CIDRs or hostnames) whose <code>X-Forwarded-Host</code> is believed (<code>DATAHUB_AI_TRUSTED_PROXIES</code>). Empty: <code>&lt;release&gt;-datahub-frontend-headless</code>, which resolves to the frontend pods.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.telemetry.enabled</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Anonymous DataHub SDK telemetry (<code>DATAHUB_TELEMETRY_ENABLED</code>), opt-out as in the rest of DataHub: <code>false</code> turns it off. With the NetworkPolicy on, its egress is denied unless allowed in <code>networkPolicy.telemetry.to</code>; the ping is sent in the background, so that never delays a tool call.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.usageEvents.enabled</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Record MCP tool calls as DataHub usage events (<code>DATAHUB_AI_USAGE_EVENTS_ENABLED</code>).</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.extraEnvs</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>Extra environment variables.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.resources</code></td>
+<td>object</td>
+<td><code>{&quot;limits&quot;:{&quot;memory&quot;:&quot;1Gi&quot;},&quot;requests&quot;:{&quot;cpu&quot;:&quot;100m&quot;,&quot;memory&quot;:&quot;256Mi&quot;}}</code></td>
+<td>Container resources.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.podSecurityContext</code></td>
+<td>object</td>
+<td><code>runAsNonRoot, uid/gid 1000, RuntimeDefault seccomp</code></td>
+<td>Pod security context.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.securityContext</code></td>
+<td>object</td>
+<td><code>runAsNonRoot, readOnlyRootFilesystem, drop ALL</code></td>
+<td>Container security context. <code>/tmp</code> is an <code>emptyDir</code>.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.terminationGracePeriodSeconds</code></td>
+<td>integer</td>
+<td><code>60</code></td>
+<td>Time for in-flight calls to finish on shutdown, after a 10s <code>preStop</code> sleep.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.service.type</code></td>
+<td>string</td>
+<td><code>ClusterIP</code></td>
+<td>Service type.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.service.port</code></td>
+<td>integer</td>
+<td><code>9005</code></td>
+<td>Service port.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.podDisruptionBudget.enabled</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Create a PodDisruptionBudget with <code>maxUnavailable: 1</code> (or set <code>minAvailable</code>).</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.hpa.enabled</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Create a HorizontalPodAutoscaler (<code>minReplicas</code> 2, <code>maxReplicas</code> 4, CPU 70%, memory 80%).</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.serviceMonitor.create</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Create a ServiceMonitor for <code>serviceMonitor.path</code> (<code>/metrics</code>, for a future endpoint). Needs <code>global.datahub.monitoring.enablePrometheus</code>.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.networkPolicy.enabled</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Create a NetworkPolicy: ingress from the frontend only; egress to GMS and cluster DNS only.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.networkPolicy.frontendPodSelector</code></td>
+<td>object</td>
+<td><code>{}</code></td>
+<td>Pods allowed to call the service. Empty: the release's <code>datahub-frontend</code> pods.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.networkPolicy.gms.to</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>GMS egress peers. Empty: the release's <code>datahub-gms</code> pods. Set when <code>gmsUrl</code> points outside the release.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.networkPolicy.gms.ports</code></td>
+<td>array</td>
+<td><code>[{&quot;port&quot;:8080,&quot;protocol&quot;:&quot;TCP&quot;}]</code></td>
+<td>GMS container ports.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.networkPolicy.dns.to</code></td>
+<td>array</td>
+<td><code>kube-system, k8s-app: kube-dns</code></td>
+<td>DNS egress peers. Override for NodeLocal DNSCache.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.networkPolicy.dns.ports</code></td>
+<td>array</td>
+<td><code>UDP and TCP 53</code></td>
+<td>DNS ports.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.networkPolicy.prometheus.enabled</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Allow scrapes on the service port from <code>networkPolicy.prometheus.from</code> (required when enabled).</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.networkPolicy.telemetry.to</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>Telemetry egress peers, used only with <code>telemetry.enabled</code>. Nothing is allowed unless listed.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.networkPolicy.extraIngress</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>Further ingress rules.</td>
+</tr>
+<tr>
+<td><code>datahub-ai-service.networkPolicy.extraEgress</code></td>
+<td>array</td>
+<td><code>[]</code></td>
+<td>Further egress rules.</td>
 </tr>
 </tbody>
 </table>

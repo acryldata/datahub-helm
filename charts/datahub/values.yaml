@@ -585,12 +585,9 @@ datahubSystemUpdate:
       # to run
       # command: customCommand
       # args: []
-  # Depends on v0.14.2 or greater
+  # Depends on v1.6.0 or greater
   bootstrapMCPs:
     default:
-      # ingestion.version is deliberately not injected from
-      # global.datahub.managed_ingestion.defaultCliVersion: system sources run on the
-      # CLI bundled into the actions image, so they always match the deployed release.
       value_configs:
         - "datahub.bootstrapMCPs.default.schedule.timezone"
     datahubGC:
@@ -609,7 +606,6 @@ datahubSystemUpdate:
       values:
         ingestion:
           name: datahub-gc
-          # "bundled" runs on the CLI pre-installed in the actions image.
           version: "bundled"
         # schedule:
           # # override global.datahub.timezone

@@ -343,8 +343,23 @@ For more details, see the [DataHub Semantic Search documentation](https://docs.d
 The `datahub-ai-service` subchart runs DataHub's AI service, which serves DataHub's MCP tools.
 Clients reach it only through the frontend, at `https://<datahub host>/mcp` (under
 `global.basePath.frontend` when a base path is set). It is on by default. Its image,
-`acryldata/datahub-ai-service`, is tagged like the other DataHub images, and the frontend needs a
-release that includes the `/mcp` proxy.
+`acryldata/datahub-ai-service`, is tagged like the other DataHub images, from DataHub v1.10.0.
+
+DataHub's built-in MCP server is off by default, as in DataHub itself: until you turn it on,
+`/mcp` answers 404 and the UI hides the MCP settings page and the Connect AI Tools home page
+module. Turn it on with:
+
+```yaml
+global:
+  datahub:
+    ai:
+      mcpServer:
+        enabled: true
+```
+
+This sets GMS's `MCP_SERVER_ENABLED`. Admins then manage the server under
+**Settings > Platform > AI > MCP Server**. When `global.datahub.semantic_search.enabled` is on, the
+service's `search_documents` tool adds semantic search too.
 
 The service holds no state and no shared credential. With GMS authentication on (the chart's
 default), each MCP client sends its user's personal access token:

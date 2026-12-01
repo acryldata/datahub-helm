@@ -2830,6 +2830,15 @@
                 "serviceUrl": {
                   "type": "string",
                   "description": "Where the frontend sends /mcp. Empty: http://<release>-datahub-ai-service:9005."
+                },
+                "mcpServer": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Turn on DataHub's built-in MCP server (GMS MCP_SERVER_ENABLED): /mcp, the MCP settings page and the Connect AI Tools home page module. Needs global.datahub.ai.enabled."
+                    }
+                  }
                 }
               }
             },

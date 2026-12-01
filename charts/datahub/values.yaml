@@ -1332,6 +1332,11 @@ global:
       enabled: true
       # Where the frontend sends /mcp. Empty: http://<release>-datahub-ai-service:9005.
       serviceUrl: ""
+      mcpServer:
+        # DataHub's built-in MCP server (GMS's MCP_SERVER_ENABLED). Off by default, as in
+        # DataHub: /mcp answers 404 and the UI hides the MCP settings page and the Connect AI Tools
+        # home page module. true turns them on; it needs enabled above.
+        enabled: false
 
     ## Enables always emitting a MCL even when no changes are detected. Used for Time Based Lineage when no changes occur.
     alwaysEmitChangeLog: false

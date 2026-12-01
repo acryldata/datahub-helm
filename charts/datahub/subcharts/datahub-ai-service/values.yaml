@@ -76,6 +76,12 @@ usageEvents:
   # Record MCP tool calls as DataHub usage events (DATAHUB_AI_USAGE_EVENTS_ENABLED).
   enabled: true
 
+metrics:
+  # Serve Prometheus metrics at /metrics on the service port (DATAHUB_AI_METRICS_ENABLED): tool
+  # calls, latency, auth failures, GMS calls and dropped usage events. Scrape it with
+  # serviceMonitor.create.
+  enabled: true
+
 # Extra environment variables, appended to the container's env.
 extraEnvs: []
   # - name: MY_ENVIRONMENT_VAR
@@ -176,7 +182,7 @@ hpa:
   targetMemoryUtilizationPercentage: 80
   behavior: {}
 
-# For a future /metrics endpoint; the service doesn't serve one yet.
+# A Prometheus Operator ServiceMonitor for /metrics. Needs metrics.enabled.
 serviceMonitor:
   create: false
   path: /metrics

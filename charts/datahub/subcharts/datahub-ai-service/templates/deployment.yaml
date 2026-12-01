@@ -158,6 +158,11 @@ spec:
               value: {{ .Values.telemetry.enabled | quote }}
             - name: DATAHUB_AI_USAGE_EVENTS_ENABLED
               value: {{ .Values.usageEvents.enabled | quote }}
+            - name: DATAHUB_AI_METRICS_ENABLED
+              value: {{ .Values.metrics.enabled | quote }}
+            {{- /* search_documents adds its semantic leg only when DataHub has semantic search on. */}}
+            - name: SEMANTIC_SEARCH_ENABLED
+              value: {{ dig "datahub" "semantic_search" "enabled" false (.Values.global | default dict) | quote }}
             {{- with .Values.extraEnvs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

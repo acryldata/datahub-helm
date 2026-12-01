@@ -1317,6 +1317,12 @@ GMS-only, opt-in cache for domain/container/glossary hierarchies and group membe
 <td>Where the frontend sends <code>/mcp</code>. Empty: <code>http://&lt;release&gt;-datahub-ai-service:9005</code>.</td>
 </tr>
 <tr>
+<td><code>global.datahub.ai.mcpServer.enabled</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Turn on DataHub's built-in MCP server: sets GMS's <code>MCP_SERVER_ENABLED</code>, which serves <code>/mcp</code> and shows the MCP settings page and the Connect AI Tools home page module. Off by default; needs <code>global.datahub.ai.enabled</code>.</td>
+</tr>
+<tr>
 <td><code>global.datahub.metadata_service_authentication.systemClientId</code></td>
 <td>string</td>
 <td><code>__datahub_system</code></td>
@@ -2029,6 +2035,12 @@ Serves MCP at <code>&lt;frontend host&gt;/mcp</code> through the frontend. Switc
 <td>Record MCP tool calls as DataHub usage events (<code>DATAHUB_AI_USAGE_EVENTS_ENABLED</code>).</td>
 </tr>
 <tr>
+<td><code>datahub-ai-service.metrics.enabled</code></td>
+<td>boolean</td>
+<td><code>true</code></td>
+<td>Serve Prometheus metrics at <code>/metrics</code> on the service port (<code>DATAHUB_AI_METRICS_ENABLED</code>).</td>
+</tr>
+<tr>
 <td><code>datahub-ai-service.extraEnvs</code></td>
 <td>array</td>
 <td><code>[]</code></td>
@@ -2086,7 +2098,7 @@ Serves MCP at <code>&lt;frontend host&gt;/mcp</code> through the frontend. Switc
 <td><code>datahub-ai-service.serviceMonitor.create</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
-<td>Create a ServiceMonitor for <code>serviceMonitor.path</code> (<code>/metrics</code>, for a future endpoint). Needs <code>global.datahub.monitoring.enablePrometheus</code>.</td>
+<td>Create a ServiceMonitor for <code>serviceMonitor.path</code> (<code>/metrics</code>; needs <code>metrics.enabled</code>). Needs <code>global.datahub.monitoring.enablePrometheus</code>.</td>
 </tr>
 <tr>
 <td><code>datahub-ai-service.networkPolicy.enabled</code></td>

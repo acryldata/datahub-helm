@@ -585,11 +585,10 @@ datahubSystemUpdate:
       # to run
       # command: customCommand
       # args: []
-  # Depends on v0.14.2 or greater
+  # Depends on v1.6.0 or greater
   bootstrapMCPs:
     default:
       value_configs:
-        - "datahub.bootstrapMCPs.default.ingestion.version"
         - "datahub.bootstrapMCPs.default.schedule.timezone"
     datahubGC:
       # For information about this recipe https://datahubproject.io/docs/0.14.0/generated/ingestion/sources/datahubgc/#install-the-plugin
@@ -607,8 +606,7 @@ datahubSystemUpdate:
       values:
         ingestion:
           name: datahub-gc
-          # # override global.datahub.managed_ingestion.defaultCliVersion
-          # version: "0.14.1.7rc2"
+          version: "bundled"
         # schedule:
           # # override global.datahub.timezone
           # timezone: "UTC"
@@ -634,6 +632,7 @@ datahubSystemUpdate:
         enabled: true
         ingestion:
           name: datahub-documents
+          version: "bundled"
   podAnnotations: {}
   resources:
     limits:

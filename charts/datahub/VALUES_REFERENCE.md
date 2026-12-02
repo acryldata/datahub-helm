@@ -2489,7 +2489,7 @@ System-update scale-down options and operator ServiceAccount/RBAC are available 
 <tr>
 <td><code>datahubSystemUpdate.bootstrapMCPs.default.value_configs</code></td>
 <td>array</td>
-<td><code>["datahub.bootstrapMCPs.default.ingestion.version", "datahub.bootstrapMCPs.default.schedule.timezone"]</code></td>
+<td><code>["datahub.bootstrapMCPs.default.schedule.timezone"]</code></td>
 <td>Default MCP value configurations.</td>
 </tr>
 <tr>

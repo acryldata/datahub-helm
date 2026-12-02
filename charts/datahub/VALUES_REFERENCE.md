@@ -1314,7 +1314,7 @@ GMS-only, opt-in cache for domain/container/glossary hierarchies and group membe
 <td><code>global.datahub.ai.serviceUrl</code></td>
 <td>string</td>
 <td><code></code></td>
-<td>Where the frontend sends <code>/mcp</code>. Empty: the <code>datahub-ai-service</code> Service as rendered (name and <code>service.port</code>).</td>
+<td>Where the frontend sends <code>/mcp</code>. Empty: <code>http://&lt;release&gt;-datahub-ai-service:9005</code>. Set it when <code>datahub-ai-service</code>'s <code>fullnameOverride</code>, <code>nameOverride</code> or <code>service.port</code> moves that Service; the chart refuses to render until then.</td>
 </tr>
 <tr>
 <td><code>global.datahub.ai.mcpServer.enabled</code></td>
@@ -1978,7 +1978,7 @@ Serves MCP at <code>&lt;frontend host&gt;/mcp</code> through the frontend. Switc
 <td><code>datahub-ai-service.gmsUrl</code></td>
 <td>string</td>
 <td><code></code></td>
-<td>GMS base URL (<code>DATAHUB_GMS_URL</code>). Empty: <code>global.datahub.gms.host</code>, else the <code>datahub-gms</code> Service as rendered (name and <code>service.port</code>), plus <code>global.basePath.gms</code> when base paths are on.</td>
+<td>GMS base URL (<code>DATAHUB_GMS_URL</code>). Empty: built from <code>global.datahub.gms</code> (host defaults to <code>&lt;release&gt;-datahub-gms</code>) plus <code>global.basePath.gms</code> when base paths are on. The chart refuses to render when GMS's Service is named or numbered otherwise and neither this nor <code>global.datahub.gms.host</code>/<code>port</code> says so.</td>
 </tr>
 <tr>
 <td><code>datahub-ai-service.authMode</code></td>
@@ -2020,7 +2020,7 @@ Serves MCP at <code>&lt;frontend host&gt;/mcp</code> through the frontend. Switc
 <td><code>datahub-ai-service.trustedProxies</code></td>
 <td>array</td>
 <td><code>[]</code></td>
-<td>Peers (IPs, CIDRs or hostnames) whose <code>X-Forwarded-Host</code> is believed (<code>DATAHUB_AI_TRUSTED_PROXIES</code>). Empty: the frontend's headless Service (<code>&lt;frontend Service name&gt;-headless</code>), which resolves to the frontend pods.</td>
+<td>Peers (IPs, CIDRs or hostnames) whose <code>X-Forwarded-Host</code> is believed (<code>DATAHUB_AI_TRUSTED_PROXIES</code>). Empty: <code>&lt;release&gt;-datahub-frontend-headless</code>, which resolves to the frontend pods. The chart refuses to render when the frontend's overrides rename it and this is empty.</td>
 </tr>
 <tr>
 <td><code>datahub-ai-service.telemetry.enabled</code></td>

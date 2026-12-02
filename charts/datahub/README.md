@@ -344,7 +344,8 @@ The `datahub-ai-service` subchart runs DataHub's AI service, which serves DataHu
 Clients reach it only through the frontend, at `https://<datahub host>/mcp` (under
 `global.basePath.frontend` when a base path is set). Its image, `acryldata/datahub-ai-service`,
 is tagged like the other DataHub images and is published from DataHub v1.10.0, so the service is
-off by default and the chart refuses to install it with an older `global.datahub.version`.
+off by default. When it is on, the chart refuses to render if the AI service, frontend or GMS image
+is an older `vX.Y.Z` tag.
 
 DataHub's built-in MCP server is also off by default, as in DataHub itself: until you turn it on,
 `/mcp` answers 404 and the UI hides the MCP settings page and the Connect AI Tools home page
@@ -492,12 +493,13 @@ The frontend says which host the client used in `X-Forwarded-Host`. The service 
 from the frontend's pods, through the frontend's headless Service the chart adds
 (`<frontend Service name>-headless`).
 
-The chart wires the services together in the `<release>-datahub-ai-service-config` ConfigMap: GMS's
-URL for the AI service, the AI service's URL for the frontend, the headless Service and the
-hostnames above. It uses the names and ports each Service is rendered with, so
-`fullnameOverride`, `nameOverride` and `service.port` on `datahub-gms`, `datahub-frontend` and
-`datahub-ai-service` carry through. `global.datahub.gms.host`, `global.datahub.ai.serviceUrl`,
-`datahub-ai-service.gmsUrl` and `datahub-ai-service.trustedProxies` override it.
+The frontend finds the AI service, and the AI service finds GMS and the frontend's headless
+Service, by the names those subcharts use by default, as plain environment variables, so changing
+them rolls the pods. If `fullnameOverride`, `nameOverride` or `service.port` on `datahub-gms`,
+`datahub-frontend` or `datahub-ai-service` would move one of those Services, or their pod labels
+the NetworkPolicy selects, the chart refuses to render and names the value to set:
+`global.datahub.gms.host` and `port`, `global.datahub.ai.serviceUrl`,
+`datahub-ai-service.trustedProxies`, `networkPolicy.frontendPodSelector` or `networkPolicy.gms.to`.
 
 ### NetworkPolicy
 

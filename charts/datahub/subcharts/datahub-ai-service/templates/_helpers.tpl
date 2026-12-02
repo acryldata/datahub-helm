@@ -53,25 +53,65 @@ default
 {{- define "datahub-ai-service.image" -}}
 {{- $registry := .Values.image.registry | default .Values.global.imageRegistry -}}
 {{- $tag := .Values.image.tag | default (.Values.global.datahub).version -}}
-{{- /* Nested, not and: Helm 3.4 evaluates every argument of and. Its lint also renders this
-subchart while global.datahub.ai.enabled is off, hence that check too. */ -}}
-{{- if (((.Values.global).datahub).ai).enabled -}}
-{{- if regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+$" (toString $tag) -}}
-{{- if semverCompare "<1.10.0" (toString $tag) -}}
-{{- fail (printf "datahub-ai-service needs DataHub v1.10.0 or later; the image tag is %v. Set global.datahub.version (or datahub-ai-service.image.tag) to v1.10.0+, or global.datahub.ai.enabled=false." $tag) -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
 {{- if $registry -}}{{ $registry }}/{{- end -}}
 {{ .Values.image.repository }}:{{ required "datahub-ai-service.image.tag or global.datahub.version is required" $tag }}
 {{- end -}}
 
 {{/*
-ConfigMap the datahub chart renders with GMS's URL, the frontend's headless Service and public
-hostnames, under the names those Services are rendered with.
+GMS base URL: gmsUrl, else global.datahub.gms (host defaults to GMS's Service name when it has no
+fullnameOverride or nameOverride), plus the GMS base path when one is set. The datahub chart fails
+the render when GMS's Service is named or numbered differently and nothing here says so.
 */}}
-{{- define "datahub-ai-service.configMapName" -}}
-{{- printf "%s-datahub-ai-service-config" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- define "datahub-ai-service.gmsUrl" -}}
+{{- if .Values.gmsUrl -}}
+{{- .Values.gmsUrl | trimSuffix "/" -}}
+{{- else -}}
+{{- $gms := (.Values.global.datahub).gms | default dict -}}
+{{- $host := $gms.host -}}
+{{- if not $host -}}
+{{- if contains "datahub-gms" .Release.Name -}}
+{{- $host = .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- $host = printf "%s-datahub-gms" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+{{- $basePath := "" -}}
+{{- $bp := .Values.global.basePath | default dict -}}
+{{- if and $bp.enabled $bp.gms (ne $bp.gms "/") -}}
+{{- $basePath = $bp.gms | trimSuffix "/" -}}
+{{- end -}}
+{{- printf "%s://%s:%v%s" ($gms.protocol | default "http") $host ($gms.port | default "8080") $basePath -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Peers whose X-Forwarded-Host is believed: trustedProxies, else the frontend's headless Service, named
+as datahub-frontend names it without fullnameOverride or nameOverride. Its pod addresses are what
+proxied connections arrive from; the frontend's ClusterIP Service would not match.
+*/}}
+{{- define "datahub-ai-service.trustedProxies" -}}
+{{- if .Values.trustedProxies -}}
+{{- join "," .Values.trustedProxies -}}
+{{- else -}}
+{{- $name := printf "%s-datahub-frontend" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- if contains "datahub-frontend" .Release.Name -}}
+{{- $name = .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- /* Same rule as datahub-frontend.headlessServiceName; the datahub chart checks they agree. */ -}}
+{{- $h := printf "%s-headless" ($name | trunc 54 | trimSuffix "-") -}}
+{{- /* A 63-character name that already ends in -headless would map to itself. */ -}}
+{{- if eq $h $name -}}
+{{- $h = printf "%s-headless" ($name | trunc 53 | trimSuffix "-") -}}
+{{- end -}}
+{{- $h -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+ConfigMap the datahub chart renders with the frontend's public hostnames.
+*/}}
+{{- define "datahub-ai-service.hostsConfigMapName" -}}
+{{- printf "%s-datahub-ai-service-hosts" .Release.Name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{- define "datahub-ai-service.hpa.apiVersion" -}}

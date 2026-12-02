@@ -2829,7 +2829,7 @@
                 },
                 "serviceUrl": {
                   "type": "string",
-                  "description": "Where the frontend sends /mcp. Empty: the datahub-ai-service Service as rendered (name and service.port)."
+                  "description": "Where the frontend sends /mcp. Empty: http://<release>-datahub-ai-service:9005. Set it when datahub-ai-service's fullnameOverride, nameOverride or service.port moves that Service."
                 },
                 "mcpServer": {
                   "type": "object",

@@ -10,20 +10,21 @@ section "MCP server (datahub-ai-service)", for proxy timeouts, rate limiting and
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
+| enabled | bool | `false` | The `datahub` chart's fallback switch, read only when `global.datahub.ai.enabled` is unset (as after `helm upgrade --reuse-values` from an older chart). Use `global.datahub.ai.enabled` |
 | image.repository | string | `"acryldata/datahub-ai-service"` | Image repository |
 | image.tag | string | `global.datahub.version` | Image tag |
 | replicaCount | int | `1` | Replicas when the HPA is off |
 | mcp.enabled | bool | `true` | Serve MCP at `/mcp` (`DATAHUB_AI_MCP_ENABLED`) |
 | mcp.responseMode | string | `"sse"` | `sse` streams responses; `json` returns one body, for proxies that can't stream (`DATAHUB_AI_MCP_RESPONSE_MODE`) |
 | mcp.mutationsOverride | bool | unset | `false` turns off the tools that change metadata (`TOOLS_IS_MUTATION_ENABLED`); unset keeps the service's default |
-| gmsUrl | string | `""` | GMS base URL (`DATAHUB_GMS_URL`). Empty: the URL the `datahub` chart publishes in `<release>-datahub-ai-service-config`: `global.datahub.gms.host`, else the release's GMS Service, plus `global.basePath.gms` when base paths are on |
+| gmsUrl | string | `""` | GMS base URL (`DATAHUB_GMS_URL`). Empty: `<protocol>://<release>-datahub-gms:<port>` from `global.datahub.gms`, plus `global.basePath.gms` when base paths are on |
 | authMode | string | `"auto"` | `auto` follows GMS; `required` serves `/mcp` only while GMS auth is on (`DATAHUB_AI_AUTH_MODE`) |
 | tokenCacheTtlSeconds | number | `300` | How long a verified token is trusted before GMS checks it again; a revoked token works for up to this long (`DATAHUB_MCP_TOKEN_CACHE_TTL_SECONDS`) |
 | gmsTimeoutSeconds | number | unset (30) | Timeout for each request to GMS (`DATAHUB_AI_GMS_TIMEOUT_SECONDS`) |
 | toolTimeLimitSeconds | number | unset (300) | How long one tool call may keep calling GMS (`DATAHUB_AI_TOOL_TIME_LIMIT_SECONDS`) |
 | allowedHosts | list | `[]` | Hosts `/mcp` answers while GMS auth is off (`DATAHUB_AI_ALLOWED_HOSTS`). Empty: the frontend's Ingress and HTTPRoute hostnames plus localhost |
 | allowedOrigins | list | `[]` | Origins `/mcp` accepts while GMS auth is off (`DATAHUB_AI_ALLOWED_ORIGINS`). Empty: as for `allowedHosts`, over http and https |
-| trustedProxies | list | `[]` | Peers whose `X-Forwarded-Host` is believed (`DATAHUB_AI_TRUSTED_PROXIES`). Empty: the frontend's headless Service, which resolves to the frontend's pods, as the `datahub` chart publishes it in `<release>-datahub-ai-service-config` |
+| trustedProxies | list | `[]` | Peers whose `X-Forwarded-Host` is believed (`DATAHUB_AI_TRUSTED_PROXIES`). Empty: `<release>-datahub-frontend-headless`, the frontend's pods |
 | telemetry.enabled | bool | `true` | Anonymous DataHub SDK telemetry (`DATAHUB_TELEMETRY_ENABLED`); `false` turns it off. With the NetworkPolicy on, allow its egress in `networkPolicy.telemetry.to` |
 | usageEvents.enabled | bool | `true` | Record tool calls as DataHub usage events (`DATAHUB_AI_USAGE_EVENTS_ENABLED`) |
 | extraEnvs | list | `[]` | Extra environment variables |

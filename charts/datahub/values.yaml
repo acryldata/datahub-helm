@@ -1331,8 +1331,8 @@ global:
     # is off until then; true installs it. While false, /mcp answers 404.
     ai:
       enabled: false
-      # Where the frontend sends /mcp. Empty: the datahub-ai-service Service as rendered (name and
-      # service.port).
+      # Where the frontend sends /mcp. Empty: http://<release>-datahub-ai-service:9005. Set it when
+      # datahub-ai-service's fullnameOverride, nameOverride or service.port moves that Service.
       serviceUrl: ""
       mcpServer:
         # DataHub's built-in MCP server (GMS's MCP_SERVER_ENABLED). Off by default, as in

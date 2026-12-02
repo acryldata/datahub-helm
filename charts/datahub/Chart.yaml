@@ -37,7 +37,7 @@ dependencies:
   - name: datahub-ai-service
     version: 0.1.0
     repository: file://./subcharts/datahub-ai-service
-    condition: global.datahub.ai.enabled
+    condition: global.datahub.ai.enabled,datahub-ai-service.enabled
 maintainers:
   - name: DataHub
     email: datahub@acryl.io

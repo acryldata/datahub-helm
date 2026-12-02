@@ -342,17 +342,19 @@ For more details, see the [DataHub Semantic Search documentation](https://docs.d
 
 The `datahub-ai-service` subchart runs DataHub's AI service, which serves DataHub's MCP tools.
 Clients reach it only through the frontend, at `https://<datahub host>/mcp` (under
-`global.basePath.frontend` when a base path is set). It is on by default. Its image,
-`acryldata/datahub-ai-service`, is tagged like the other DataHub images, from DataHub v1.10.0.
+`global.basePath.frontend` when a base path is set). Its image, `acryldata/datahub-ai-service`,
+is tagged like the other DataHub images and is published from DataHub v1.10.0, so the service is
+off by default and the chart refuses to install it with an older `global.datahub.version`.
 
-DataHub's built-in MCP server is off by default, as in DataHub itself: until you turn it on,
+DataHub's built-in MCP server is also off by default, as in DataHub itself: until you turn it on,
 `/mcp` answers 404 and the UI hides the MCP settings page and the Connect AI Tools home page
-module. Turn it on with:
+module. On DataHub v1.10.0 or later, turn both on with:
 
 ```yaml
 global:
   datahub:
     ai:
+      enabled: true
       mcpServer:
         enabled: true
 ```
@@ -487,7 +489,15 @@ The service reads the list at start, so after changing the frontend's hostnames 
 `kubectl rollout restart deployment/<release>-datahub-ai-service`.
 
 The frontend says which host the client used in `X-Forwarded-Host`. The service believes it only
-from the frontend's pods, through the `<release>-datahub-frontend-headless` Service the chart adds.
+from the frontend's pods, through the frontend's headless Service the chart adds
+(`<frontend Service name>-headless`).
+
+The chart wires the services together in the `<release>-datahub-ai-service-config` ConfigMap: GMS's
+URL for the AI service, the AI service's URL for the frontend, the headless Service and the
+hostnames above. It uses the names and ports each Service is rendered with, so
+`fullnameOverride`, `nameOverride` and `service.port` on `datahub-gms`, `datahub-frontend` and
+`datahub-ai-service` carry through. `global.datahub.gms.host`, `global.datahub.ai.serviceUrl`,
+`datahub-ai-service.gmsUrl` and `datahub-ai-service.trustedProxies` override it.
 
 ### NetworkPolicy
 

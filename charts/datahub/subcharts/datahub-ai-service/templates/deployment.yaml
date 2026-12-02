@@ -4,7 +4,7 @@
 {{- if not (has .Values.authMode (list "auto" "required")) }}
 {{- fail (printf "datahub-ai-service.authMode must be auto or required, not %v" .Values.authMode) }}
 {{- end }}
-{{- $hostsConfigMap := include "datahub-ai-service.hostsConfigMapName" . -}}
+{{- $configMap := include "datahub-ai-service.configMapName" . -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -104,8 +104,17 @@ spec:
             failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
             timeoutSeconds: {{ .Values.readinessProbe.timeoutSeconds }}
           env:
+            # Explicit values win; otherwise what the datahub chart publishes in a ConfigMap: GMS's
+            # Service and the frontend's headless Service, under the names they are rendered with.
             - name: DATAHUB_GMS_URL
-              value: {{ include "datahub-ai-service.gmsUrl" . | quote }}
+              {{- if .Values.gmsUrl }}
+              value: {{ .Values.gmsUrl | trimSuffix "/" | quote }}
+              {{- else }}
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ $configMap }}
+                  key: gmsUrl
+              {{- end }}
             - name: DATAHUB_AI_HOST
               value: "0.0.0.0"
             - name: DATAHUB_AI_PORT
@@ -131,16 +140,23 @@ spec:
               value: {{ . | quote }}
             {{- end }}
             - name: DATAHUB_AI_TRUSTED_PROXIES
-              value: {{ include "datahub-ai-service.trustedProxies" . | quote }}
-            # Explicit lists win; otherwise the frontend's hostnames, which the datahub chart
-            # publishes in a ConfigMap. Without either, the service's localhost defaults apply.
+              {{- if .Values.trustedProxies }}
+              value: {{ join "," .Values.trustedProxies | quote }}
+              {{- else }}
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ $configMap }}
+                  key: trustedProxies
+                  optional: true
+              {{- end }}
+            # Without an explicit list or the frontend's hostnames, the service's localhost defaults apply.
             - name: DATAHUB_AI_ALLOWED_HOSTS
               {{- if .Values.allowedHosts }}
               value: {{ join "," .Values.allowedHosts | quote }}
               {{- else }}
               valueFrom:
                 configMapKeyRef:
-                  name: {{ $hostsConfigMap }}
+                  name: {{ $configMap }}
                   key: allowedHosts
                   optional: true
               {{- end }}
@@ -150,7 +166,7 @@ spec:
               {{- else }}
               valueFrom:
                 configMapKeyRef:
-                  name: {{ $hostsConfigMap }}
+                  name: {{ $configMap }}
                   key: allowedOrigins
                   optional: true
               {{- end }}
@@ -162,7 +178,7 @@ spec:
               value: {{ .Values.metrics.enabled | quote }}
             {{- /* search_documents adds its semantic leg only when DataHub has semantic search on. */}}
             - name: SEMANTIC_SEARCH_ENABLED
-              value: {{ dig "datahub" "semantic_search" "enabled" false (.Values.global | default dict) | quote }}
+              value: {{ if (((.Values.global).datahub).semantic_search).enabled }}"true"{{ else }}"false"{{ end }}
             {{- with .Values.extraEnvs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

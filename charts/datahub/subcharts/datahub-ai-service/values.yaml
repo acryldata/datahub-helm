@@ -32,9 +32,9 @@ mcp:
   # (TOOLS_IS_MUTATION_ENABLED=false); true turns them on.
   mutationsOverride:
 
-# GMS base URL (DATAHUB_GMS_URL), including any path prefix. Empty: built from
-# global.datahub.gms (protocol, host, port; host defaults to <release>-datahub-gms) plus
-# global.basePath.gms when global.basePath.enabled.
+# GMS base URL (DATAHUB_GMS_URL), including any path prefix. Empty: the URL the datahub chart
+# publishes in <release>-datahub-ai-service-config, from global.datahub.gms.host or else the GMS
+# Service as rendered (name and port), plus global.basePath.gms when global.basePath.enabled.
 gmsUrl: ""
 
 # auto follows GMS: a token when GMS auth is on, none when it is off. required serves /mcp only
@@ -60,8 +60,8 @@ allowedHosts: []
 allowedOrigins: []
 
 # Peers (IPs, CIDRs or hostnames) whose X-Forwarded-Host is believed (DATAHUB_AI_TRUSTED_PROXIES).
-# Empty: the frontend's headless Service, <release>-datahub-frontend-headless, which resolves to
-# the frontend pods' own addresses. Never list a range other workloads can send from: a trusted
+# Empty: the frontend's headless Service (<frontend Service name>-headless), which resolves to the
+# frontend pods' own addresses; the datahub chart publishes its name in a ConfigMap. Never list a range other workloads can send from: a trusted
 # peer chooses which host the request counts as addressed to.
 trustedProxies: []
 

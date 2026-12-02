@@ -1307,14 +1307,14 @@ GMS-only, opt-in cache for domain/container/glossary hierarchies and group membe
 <tr>
 <td><code>global.datahub.ai.enabled</code></td>
 <td>boolean</td>
-<td><code>true</code></td>
-<td>Deploy the <code>datahub-ai-service</code> subchart, which serves MCP at <code>&lt;frontend host&gt;/mcp</code>, and set the frontend's <code>DATAHUB_AI_SERVICE_URL</code>. <code>false</code> removes both, and <code>/mcp</code> answers 404.</td>
+<td><code>false</code></td>
+<td>Deploy the <code>datahub-ai-service</code> subchart, which serves MCP at <code>&lt;frontend host&gt;/mcp</code>, and set the frontend's <code>DATAHUB_AI_SERVICE_URL</code>. Needs DataHub v1.10.0 or later, the first release with its image. While <code>false</code>, <code>/mcp</code> answers 404.</td>
 </tr>
 <tr>
 <td><code>global.datahub.ai.serviceUrl</code></td>
 <td>string</td>
 <td><code></code></td>
-<td>Where the frontend sends <code>/mcp</code>. Empty: <code>http://&lt;release&gt;-datahub-ai-service:9005</code>.</td>
+<td>Where the frontend sends <code>/mcp</code>. Empty: the <code>datahub-ai-service</code> Service as rendered (name and <code>service.port</code>).</td>
 </tr>
 <tr>
 <td><code>global.datahub.ai.mcpServer.enabled</code></td>
@@ -1978,7 +1978,7 @@ Serves MCP at <code>&lt;frontend host&gt;/mcp</code> through the frontend. Switc
 <td><code>datahub-ai-service.gmsUrl</code></td>
 <td>string</td>
 <td><code></code></td>
-<td>GMS base URL (<code>DATAHUB_GMS_URL</code>). Empty: built from <code>global.datahub.gms</code> (host defaults to <code>&lt;release&gt;-datahub-gms</code>) plus <code>global.basePath.gms</code> when base paths are on.</td>
+<td>GMS base URL (<code>DATAHUB_GMS_URL</code>). Empty: <code>global.datahub.gms.host</code>, else the <code>datahub-gms</code> Service as rendered (name and <code>service.port</code>), plus <code>global.basePath.gms</code> when base paths are on.</td>
 </tr>
 <tr>
 <td><code>datahub-ai-service.authMode</code></td>
@@ -2020,7 +2020,7 @@ Serves MCP at <code>&lt;frontend host&gt;/mcp</code> through the frontend. Switc
 <td><code>datahub-ai-service.trustedProxies</code></td>
 <td>array</td>
 <td><code>[]</code></td>
-<td>Peers (IPs, CIDRs or hostnames) whose <code>X-Forwarded-Host</code> is believed (<code>DATAHUB_AI_TRUSTED_PROXIES</code>). Empty: <code>&lt;release&gt;-datahub-frontend-headless</code>, which resolves to the frontend pods.</td>
+<td>Peers (IPs, CIDRs or hostnames) whose <code>X-Forwarded-Host</code> is believed (<code>DATAHUB_AI_TRUSTED_PROXIES</code>). Empty: the frontend's headless Service (<code>&lt;frontend Service name&gt;-headless</code>), which resolves to the frontend pods.</td>
 </tr>
 <tr>
 <td><code>datahub-ai-service.telemetry.enabled</code></td>

@@ -2825,11 +2825,11 @@
               "properties": {
                 "enabled": {
                   "type": "boolean",
-                  "description": "Deploy datahub-ai-service and point the frontend's /mcp at it. false: /mcp answers 404."
+                  "description": "Deploy datahub-ai-service and point the frontend's /mcp at it. Needs DataHub v1.10.0+. false (default): /mcp answers 404."
                 },
                 "serviceUrl": {
                   "type": "string",
-                  "description": "Where the frontend sends /mcp. Empty: http://<release>-datahub-ai-service:9005."
+                  "description": "Where the frontend sends /mcp. Empty: the datahub-ai-service Service as rendered (name and service.port)."
                 },
                 "mcpServer": {
                   "type": "object",

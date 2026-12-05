@@ -278,3 +278,55 @@ gracefulshutdownEnabled is true, so the app keeps its defaults (no wait on stop)
   value: {{ .Values.serverTerminationTimeout | quote }}
 {{- end }}
 {{- end -}}
+
+{{/*
+/mcp proxy to datahub-ai-service. DATAHUB_AI_SERVICE_URL is set only while global.datahub.ai.enabled;
+without it the frontend answers /mcp with 404. global.datahub.ai.serviceUrl wins; otherwise the AI
+service's Service as datahub-ai-service names it without fullnameOverride or nameOverride. The
+datahub chart fails the render when that Service is named or numbered differently.
+*/}}
+{{- define "datahub-frontend.aiServiceUrl" -}}
+{{- $ai := (.Values.global.datahub).ai | default dict -}}
+{{- if $ai.serviceUrl -}}
+{{- $ai.serviceUrl -}}
+{{- else if contains "datahub-ai-service" .Release.Name -}}
+{{- printf "http://%s:9005" (.Release.Name | trunc 63 | trimSuffix "-") -}}
+{{- else -}}
+{{- printf "http://%s:9005" (printf "%s-datahub-ai-service" .Release.Name | trunc 63 | trimSuffix "-") -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "datahub-frontend.aiServiceEnvs" -}}
+{{- $ai := (.Values.global.datahub).ai | default dict -}}
+{{- if $ai.enabled -}}
+- name: DATAHUB_AI_SERVICE_URL
+  value: {{ include "datahub-frontend.aiServiceUrl" . | quote }}
+{{- $proxy := .Values.aiProxy | default dict }}
+{{- with $proxy.timeoutSeconds }}
+- name: DATAHUB_AI_PROXY_TIMEOUT_SECONDS
+  value: {{ . | quote }}
+{{- end }}
+{{- with $proxy.streamIdleTimeoutSeconds }}
+- name: DATAHUB_AI_PROXY_STREAM_IDLE_TIMEOUT_SECONDS
+  value: {{ . | quote }}
+{{- end }}
+{{- with $proxy.maxInFlight }}
+- name: DATAHUB_AI_PROXY_MAX_IN_FLIGHT
+  value: {{ . | quote }}
+{{- end }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Headless Service that resolves to the frontend pods' own addresses. datahub-ai-service trusts
+X-Forwarded-Host only from these, since that is where proxied /mcp connections come from.
+*/}}
+{{- define "datahub-frontend.headlessServiceName" -}}
+{{- $name := include "datahub-frontend.fullname" . -}}
+{{- $h := printf "%s-headless" ($name | trunc 54 | trimSuffix "-") -}}
+{{- /* A 63-character name that already ends in -headless would map to itself. */ -}}
+{{- if eq $h $name -}}
+{{- $h = printf "%s-headless" ($name | trunc 53 | trimSuffix "-") -}}
+{{- end -}}
+{{- $h -}}
+{{- end -}}

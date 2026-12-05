@@ -1,0 +1,17 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "datahub-ai-service.fullname" . }}
+  labels:
+    {{- include "datahub-ai-service.labels" . | nindent 4 }}
+spec:
+  {{- if hasKey .Values.podDisruptionBudget "minAvailable" }}
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  {{- else }}
+  maxUnavailable: {{ if kindIs "invalid" .Values.podDisruptionBudget.maxUnavailable }}1{{ else }}{{ .Values.podDisruptionBudget.maxUnavailable }}{{ end }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "datahub-ai-service.selectorLabels" . | nindent 6 }}
+{{- end }}

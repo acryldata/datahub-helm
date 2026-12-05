@@ -160,6 +160,29 @@ ingress:
     #     - path:
     #         type: PathPrefix
     #         value: /
+    # MCP at /mcp streams responses (SSE) and a tool call may run for minutes. Give it a rule of
+    # its own with timeouts at least as long as aiProxy.timeoutSeconds (600s by default).
+    # Gateway API timeouts (request, backendRequest) are passed through as written.
+    # - matches:
+    #     - path:
+    #         type: PathPrefix
+    #         value: /mcp
+    #   timeouts:
+    #     request: 600s
+    #     backendRequest: 600s
+
+# The /mcp proxy to datahub-ai-service, on while global.datahub.ai.enabled. Empty: the frontend's
+# defaults.
+aiProxy:
+  # Longest wait for datahub-ai-service's response headers, in seconds
+  # (DATAHUB_AI_PROXY_TIMEOUT_SECONDS; default 600).
+  timeoutSeconds:
+  # A streamed response that sends nothing for this long is closed, in seconds
+  # (DATAHUB_AI_PROXY_STREAM_IDLE_TIMEOUT_SECONDS; default 600).
+  streamIdleTimeoutSeconds:
+  # Concurrent /mcp calls per frontend pod, separate from the UI's limit
+  # (DATAHUB_AI_PROXY_MAX_IN_FLIGHT; default 128).
+  maxInFlight:
 
 auth:
   sessionTTLHours: "24"

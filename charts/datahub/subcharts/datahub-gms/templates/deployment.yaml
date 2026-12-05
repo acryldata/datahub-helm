@@ -468,6 +468,10 @@ spec:
             {{- end }}
             - name: ALWAYS_EMIT_CHANGE_LOG
               value: {{ .Values.global.datahub.alwaysEmitChangeLog | quote }}
+            {{- /* The MCP settings page, home page module and /mcp need datahub-ai-service too. */}}
+            {{- $ai := .Values.global.datahub.ai | default dict }}
+            - name: MCP_SERVER_ENABLED
+              value: {{ if and $ai.enabled ($ai.mcpServer | default dict).enabled }}"true"{{ else }}"false"{{ end }}
             - name: GRAPH_SERVICE_DIFF_MODE_ENABLED
               value: {{ .Values.global.datahub.enableGraphDiffMode | quote }}
             - name: GRAPHQL_QUERY_INTROSPECTION_ENABLED

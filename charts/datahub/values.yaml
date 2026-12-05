@@ -110,6 +110,14 @@ datahub-frontend:
     #         - path:
     #             type: PathPrefix
     #             value: /
+    #     # /mcp streams responses and may run for minutes: give it longer timeouts.
+    #     - matches:
+    #         - path:
+    #             type: PathPrefix
+    #             value: /mcp
+    #       timeouts:
+    #         request: 600s
+    #         backendRequest: 600s
   defaultUserCredentials: {}
     # randomAdminPassword: true
     # You can also set specific passwords for default users
@@ -148,6 +156,28 @@ acryl-datahub-actions:
       memory: 512Mi
     requests:
       cpu: 300m
+      memory: 256Mi
+  serviceAccount:
+    create: false
+
+# Serves MCP at <frontend host>/mcp, proxied by the frontend. Turned on and off by
+# global.datahub.ai.enabled. All settings: subcharts/datahub-ai-service/values.yaml.
+datahub-ai-service:
+  image:
+    repository: acryldata/datahub-ai-service
+    # tag: "v1.9.0" # defaults to .global.datahub.version
+  mcp:
+    # sse (default) streams responses; json returns one body, for proxies that can't stream.
+    responseMode: sse
+    # Unset by default. false turns off the MCP tools that change metadata.
+    # mutationsOverride: false
+  # A revoked token keeps working on /mcp for up to this long.
+  tokenCacheTtlSeconds: 300
+  resources:
+    limits:
+      memory: 1Gi
+    requests:
+      cpu: 100m
       memory: 256Mi
   serviceAccount:
     create: false
@@ -1294,6 +1324,20 @@ global:
       #    secret: <secret value>
       #    signingKey: <signing key value>
       #    salt: <salt value>
+
+    # DataHub's AI service (the datahub-ai-service subchart), which serves MCP at
+    # <frontend host>/mcp through the frontend. Its image is published from DataHub v1.10.0, so it
+    # is off until then; true installs it. While false, /mcp answers 404.
+    ai:
+      enabled: false
+      # Where the frontend sends /mcp. Empty: http://<release>-datahub-ai-service:9005. Set it when
+      # datahub-ai-service's fullnameOverride, nameOverride or service.port moves that Service.
+      serviceUrl: ""
+      mcpServer:
+        # DataHub's built-in MCP server (GMS's MCP_SERVER_ENABLED). Off by default, as in
+        # DataHub: /mcp answers 404 and the UI hides the MCP settings page and the Connect AI Tools
+        # home page module. true turns them on; it needs enabled above.
+        enabled: false
 
     ## Enables always emitting a MCL even when no changes are detected. Used for Time Based Lineage when no changes occur.
     alwaysEmitChangeLog: false

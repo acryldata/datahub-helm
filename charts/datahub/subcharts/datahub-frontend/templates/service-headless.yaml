@@ -1,0 +1,20 @@
+{{- if ((.Values.global.datahub).ai).enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "datahub-frontend.headlessServiceName" . }}
+  labels:
+    {{- include "datahub-frontend.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  # List pods before they are ready: datahub-ai-service caches this name's addresses for up to
+  # a minute, and a new frontend pod must be trusted by the time it takes traffic.
+  publishNotReadyAddresses: true
+  ports:
+    - name: {{ .Values.service.name }}
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+      protocol: {{ .Values.service.protocol }}
+  selector:
+    {{- include "datahub-frontend.selectorLabels" . | nindent 4 }}
+{{- end }}

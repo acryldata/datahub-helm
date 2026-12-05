@@ -1,0 +1,254 @@
+# Default values for datahub-ai-service.
+# datahub-ai-service serves DataHub's MCP tools at /mcp. Clients reach it only through the
+# DataHub frontend, which proxies <frontend host>/mcp here. It holds no state and no shared
+# credential: each caller sends their own DataHub personal access token, checked with GMS.
+#
+# In the datahub chart this subchart is turned on and off by global.datahub.ai.enabled, which
+# also points the frontend's /mcp at it.
+
+# The datahub chart's fallback switch, read only when global.datahub.ai.enabled is unset (as in
+# `helm upgrade --reuse-values` from a chart without it). Use global.datahub.ai.enabled instead.
+enabled: false
+
+replicaCount: 1
+
+image:
+  repository: acryldata/datahub-ai-service
+  # Defaults to global.datahub.version.
+  tag:
+  pullPolicy: IfNotPresent
+  # Override the image's command & args.
+  command:
+  args:
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+revisionHistoryLimit: 10
+
+mcp:
+  # Serve MCP at /mcp (DATAHUB_AI_MCP_ENABLED).
+  enabled: true
+  # sse streams each response, so progress reaches the client during slow tool calls.
+  # json returns one plain body, for proxies that can't stream (DATAHUB_AI_MCP_RESPONSE_MODE).
+  responseMode: sse
+  # Unset: the service's default. false turns off the tools that change metadata
+  # (TOOLS_IS_MUTATION_ENABLED=false); true turns them on.
+  mutationsOverride:
+
+# GMS base URL (DATAHUB_GMS_URL), including any path prefix. Empty: built from
+# global.datahub.gms (protocol, host, port; host defaults to GMS's default Service name,
+# <release>-datahub-gms) plus global.basePath.gms when global.basePath.enabled.
+gmsUrl: ""
+
+# auto follows GMS: a token when GMS auth is on, none when it is off. required serves /mcp only
+# while GMS auth is on (DATAHUB_AI_AUTH_MODE).
+authMode: auto
+
+# How long a verified caller token is trusted before GMS checks it again
+# (DATAHUB_MCP_TOKEN_CACHE_TTL_SECONDS). A revoked token keeps working on /mcp for up to this long.
+tokenCacheTtlSeconds: 300
+
+# Connect and read timeout for each request to GMS (DATAHUB_AI_GMS_TIMEOUT_SECONDS). Empty: 30.
+gmsTimeoutSeconds:
+# How long one tool call may keep sending requests to GMS
+# (DATAHUB_AI_TOOL_TIME_LIMIT_SECONDS). Empty: 300.
+toolTimeLimitSeconds:
+
+# While GMS auth is off, /mcp answers only requests addressed to these hosts
+# (DATAHUB_AI_ALLOWED_HOSTS, "host" for any port or "host:port") and, when they carry an Origin,
+# from these origins (DATAHUB_AI_ALLOWED_ORIGINS, "scheme://host[:port]"). This guards against DNS
+# rebinding; it is not authentication. Empty: in the datahub chart, the frontend's Ingress hosts and
+# HTTPRoute hostnames plus localhost; otherwise the service's defaults (localhost only).
+allowedHosts: []
+allowedOrigins: []
+
+# Peers (IPs, CIDRs or hostnames) whose X-Forwarded-Host is believed (DATAHUB_AI_TRUSTED_PROXIES).
+# Empty: the frontend's headless Service, <release>-datahub-frontend-headless, which resolves to
+# the frontend pods' own addresses. Never list a range other workloads can send from: a trusted
+# peer chooses which host the request counts as addressed to.
+trustedProxies: []
+
+telemetry:
+  # Anonymous usage telemetry from the DataHub SDK (DATAHUB_TELEMETRY_ENABLED), on by default as
+  # in the rest of DataHub; false turns it off. With networkPolicy.enabled, telemetry egress is
+  # denied unless you allow it in networkPolicy.telemetry.to. The ping is sent in the background,
+  # so a denied one never delays a tool call.
+  enabled: true
+
+usageEvents:
+  # Record MCP tool calls as DataHub usage events (DATAHUB_AI_USAGE_EVENTS_ENABLED).
+  enabled: true
+
+metrics:
+  # Serve Prometheus metrics at /metrics on the service port (DATAHUB_AI_METRICS_ENABLED): tool
+  # calls, latency, auth failures, GMS calls and dropped usage events. Scrape it with
+  # serviceMonitor.create.
+  enabled: true
+
+# Extra environment variables, appended to the container's env.
+extraEnvs: []
+  # - name: MY_ENVIRONMENT_VAR
+  #   value: the_value_goes_here
+
+extraVolumes: []
+extraVolumeMounts: []
+extraInitContainers: []
+extraSidecars: []
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: false
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name:
+
+annotations: {}
+podAnnotations: {}
+# Extra labels for the Deployment
+extraLabels: {}
+# Extra labels for the Pods
+extraPodLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+priorityClassName:
+
+# A tool call may run up to toolTimeLimitSeconds; give in-flight calls time to finish.
+terminationGracePeriodSeconds: 60
+
+lifecycle:
+  preStop:
+    exec:
+      # Delay SIGTERM so the endpoint is gone from the frontend's view before the pod stops.
+      command: ["/bin/sh", "-c", "sleep 10"]
+
+service:
+  type: ClusterIP
+  port: 9005
+  containerPort: 9005
+  annotations: {}
+  extraLabels: {}
+
+livenessProbe:
+  initialDelaySeconds: 10
+  periodSeconds: 15
+  failureThreshold: 4
+  timeoutSeconds: 5
+
+readinessProbe:
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  failureThreshold: 3
+  timeoutSeconds: 5
+
+resources: {}
+  # limits:
+  #   memory: 1Gi
+  # requests:
+  #   cpu: 100m
+  #   memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+
+podDisruptionBudget:
+  enabled: true
+  # Set one of minAvailable or maxUnavailable.
+  maxUnavailable: 1
+  # minAvailable: 1
+
+hpa:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+  behavior: {}
+
+# A Prometheus Operator ServiceMonitor for /metrics. Needs metrics.enabled.
+serviceMonitor:
+  create: false
+  path: /metrics
+  interval:
+  extraLabels: {}
+  annotations: {}
+
+networkPolicy:
+  # Restrict the pods to the traffic below. Needs a CNI that enforces NetworkPolicy.
+  enabled: false
+  # Pods allowed to call the service: the frontend that proxies /mcp.
+  # Empty: pods labeled app.kubernetes.io/name=datahub-frontend in this release.
+  frontendPodSelector: {}
+  gms:
+    # Where GMS is. Empty: pods labeled app.kubernetes.io/name=datahub-gms in this release.
+    # Set when gmsUrl points outside the release (e.g. an ipBlock).
+    to: []
+    # GMS's container port (not its Service port).
+    ports:
+      - port: 8080
+        protocol: TCP
+  dns:
+    # Cluster DNS. Override for NodeLocal DNSCache or a DNS in another namespace.
+    to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            k8s-app: kube-dns
+    ports:
+      - port: 53
+        protocol: UDP
+      - port: 53
+        protocol: TCP
+  prometheus:
+    # Allow Prometheus to scrape the service port.
+    enabled: false
+    from: []
+      # - namespaceSelector:
+      #     matchLabels:
+      #       kubernetes.io/metadata.name: monitoring
+  telemetry:
+    # Egress for telemetry, rendered only when telemetry.enabled. Nothing is allowed unless
+    # you list destinations here.
+    to: []
+      # - ipBlock:
+      #     cidr: 0.0.0.0/0
+    ports:
+      - port: 443
+        protocol: TCP
+  extraIngress: []
+  extraEgress: []
+
+global:
+  imageRegistry: "docker.io"
+  basePath:
+    enabled: false
+    frontend: ""
+    gms: ""
+  datahub:
+    version: head
+    gms:
+      protocol: "http"
+      port: "8080"

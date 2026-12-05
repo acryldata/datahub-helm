@@ -337,3 +337,247 @@ helm upgrade datahub datahub/datahub --values values.yaml
 ```
 
 For more details, see the [DataHub Semantic Search documentation](https://docs.datahub.com/docs/dev-guides/semantic-search/configuration).
+
+## MCP server (datahub-ai-service)
+
+The `datahub-ai-service` subchart runs DataHub's AI service, which serves DataHub's MCP tools.
+Clients reach it only through the frontend, at `https://<datahub host>/mcp` (under
+`global.basePath.frontend` when a base path is set). Its image, `acryldata/datahub-ai-service`,
+is tagged like the other DataHub images and is published from DataHub v1.10.0, so the service is
+off by default. When it is on, the chart refuses to render if the AI service, frontend or GMS image
+is an older `vX.Y.Z` tag.
+
+DataHub's built-in MCP server is also off by default, as in DataHub itself: until you turn it on,
+`/mcp` answers 404 and the UI hides the MCP settings page and the Connect AI Tools home page
+module. On DataHub v1.10.0 or later, turn both on with:
+
+```yaml
+global:
+  datahub:
+    ai:
+      enabled: true
+      mcpServer:
+        enabled: true
+```
+
+This sets GMS's `MCP_SERVER_ENABLED`. Admins then manage the server under
+**Settings > Platform > AI > MCP Server**. When `global.datahub.semantic_search.enabled` is on, the
+service's `search_documents` tool adds semantic search too.
+
+The service holds no state and no shared credential. With GMS authentication on (the chart's
+default), each MCP client sends its user's personal access token:
+
+```bash
+claude mcp add --transport http datahub https://datahub.example.com/mcp \
+  --header "Authorization: Bearer <personal access token>"
+```
+
+All settings are in [subcharts/datahub-ai-service/values.yaml](subcharts/datahub-ai-service/values.yaml)
+and in [VALUES_REFERENCE.md](VALUES_REFERENCE.md#datahub-ai-service-subchart-values).
+
+### Turning it off
+
+```yaml
+global:
+  datahub:
+    ai:
+      enabled: false
+```
+
+This removes the subchart and unsets the frontend's `DATAHUB_AI_SERVICE_URL`, so `/mcp` answers 404.
+
+### Load balancer and proxy timeouts
+
+MCP responses stream as server-sent events (SSE), and a tool call may run for several minutes
+(`DATAHUB_AI_TOOL_TIME_LIMIT_SECONDS`, 300 by default). The frontend waits up to 600 seconds
+(`datahub-frontend.aiProxy.timeoutSeconds`). Give every proxy in front of it at least as long, and
+make sure none buffers the response. If one can't stream, set
+`datahub-ai-service.mcp.responseMode: json` and still give it the long timeout.
+
+ingress-nginx (the annotations apply to every path of the frontend's Ingress):
+
+```yaml
+datahub-frontend:
+  ingress:
+    annotations:
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+      nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+      nginx.ingress.kubernetes.io/proxy-buffering: "off"
+```
+
+AWS Load Balancer Controller (ALB):
+
+```yaml
+datahub-frontend:
+  ingress:
+    annotations:
+      alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=600
+```
+
+GKE Ingress: create a `BackendConfig` and attach it to the frontend Service.
+
+```yaml
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: datahub-frontend
+spec:
+  timeoutSec: 600
+```
+
+```yaml
+datahub-frontend:
+  service:
+    annotations:
+      cloud.google.com/backend-config: '{"default": "datahub-frontend"}'
+```
+
+Gateway API: give `/mcp` a rule of its own with `timeouts`, which the chart passes through.
+
+```yaml
+datahub-frontend:
+  ingress:
+    httproute:
+      enabled: true
+      parentRefs:
+        - name: my-gateway
+      hostnames:
+        - datahub.example.com
+      rules:
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /mcp
+          timeouts:
+            request: 600s
+            backendRequest: 600s
+```
+
+### Rate limiting
+
+Each frontend pod admits at most `datahub-frontend.aiProxy.maxInFlight` (128) concurrent `/mcp`
+calls, separately from the UI's limit. To also limit request rates per client, use your ingress,
+for example with ingress-nginx:
+
+```yaml
+datahub-frontend:
+  ingress:
+    annotations:
+      nginx.ingress.kubernetes.io/limit-rps: "20"
+      nginx.ingress.kubernetes.io/limit-connections: "20"
+```
+
+These apply to the whole Ingress, UI included. To limit `/mcp` alone, route it through a separate
+Ingress or HTTPRoute rule with its own policy.
+
+### Token revocation
+
+The service caches each verified token for `datahub-ai-service.tokenCacheTtlSeconds` (300). A
+revoked or expired token keeps working on `/mcp` for up to that long. Lower it to shorten the lag;
+each check is one more call to GMS.
+
+### With GMS authentication off
+
+Without tokens, anyone who reaches `/mcp` acts as DataHub's system user. Keep `/mcp` off public
+networks, and note that the service then answers only requests addressed to allowed hosts. The
+chart takes them from the frontend's Ingress hosts and HTTPRoute hostnames (wildcards skipped),
+plus localhost. Set `datahub-ai-service.allowedHosts` and `allowedOrigins` to list them yourself.
+The service reads the list at start, so after changing the frontend's hostnames run
+`kubectl rollout restart deployment/<release>-datahub-ai-service`.
+
+The frontend says which host the client used in `X-Forwarded-Host`. The service believes it only
+from the frontend's pods, through the frontend's headless Service the chart adds
+(`<frontend Service name>-headless`).
+
+The frontend finds the AI service, and the AI service finds GMS and the frontend's headless
+Service, by the names those subcharts use by default, as plain environment variables, so changing
+them rolls the pods. If `fullnameOverride`, `nameOverride` or `service.port` on `datahub-gms`,
+`datahub-frontend` or `datahub-ai-service` would move one of those Services, or their pod labels
+the NetworkPolicy selects, the chart refuses to render and names the value to set:
+`global.datahub.gms.host` and `port`, `global.datahub.ai.serviceUrl`,
+`datahub-ai-service.trustedProxies`, `networkPolicy.frontendPodSelector` or `networkPolicy.gms.to`.
+
+### NetworkPolicy
+
+`datahub-ai-service.networkPolicy.enabled: true` limits the service's pods to traffic from the
+frontend, to GMS and to cluster DNS. It never allows all egress:
+
+- GMS outside the release (`datahub-ai-service.gmsUrl`): list it in `networkPolicy.gms.to`, for
+  example as an `ipBlock`.
+- NodeLocal DNSCache or DNS outside `kube-system`: override `networkPolicy.dns.to`.
+- Prometheus: set `networkPolicy.prometheus.enabled` and `networkPolicy.prometheus.from`.
+- Telemetry (`datahub-ai-service.telemetry.enabled`, on by default; `false` turns it off): the
+  policy denies its egress unless you list the destination in `networkPolicy.telemetry.to`. The
+  ping is sent in the background and dropped when it can't get through, so denied egress never
+  delays or fails a tool call.
+
+The policy takes effect only with a CNI that enforces NetworkPolicy.
+
+### On an older chart
+
+On a chart without the datahub-ai-service subchart, run the service yourself and point the
+frontend at it. DataHub must be a release that publishes the image and has the `/mcp` proxy.
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: datahub-ai-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: datahub-ai-service
+  template:
+    metadata:
+      labels:
+        app: datahub-ai-service
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: datahub-ai-service
+          image: acryldata/datahub-ai-service:<DataHub version>
+          ports:
+            - name: http
+              containerPort: 9005
+          env:
+            - name: DATAHUB_GMS_URL
+              value: http://<release>-datahub-gms:8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: datahub-ai-service
+spec:
+  selector:
+    app: datahub-ai-service
+  ports:
+    - name: http
+      port: 9005
+      targetPort: http
+```
+
+```yaml
+datahub-frontend:
+  extraEnvs:
+    - name: DATAHUB_AI_SERVICE_URL
+      value: http://datahub-ai-service:9005
+```
+
+This assumes GMS authentication is on. If it is off, also set `DATAHUB_AI_ALLOWED_HOSTS` and
+`DATAHUB_AI_ALLOWED_ORIGINS` to your DataHub hostnames, and `DATAHUB_AI_TRUSTED_PROXIES` to the
+frontend pods' addresses.

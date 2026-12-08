@@ -1326,18 +1326,19 @@ global:
       #    salt: <salt value>
 
     # DataHub's AI service (the datahub-ai-service subchart), which serves MCP at
-    # <frontend host>/mcp through the frontend. Its image is published from DataHub v1.10.0, so it
-    # is off until then; true installs it. While false, /mcp answers 404.
+    # <frontend host>/mcp through the frontend. Its image is published from DataHub v1.10.0, and the
+    # chart refuses to render it with an older vX.Y.Z image: set false to run an older version.
+    # While false, /mcp answers 404.
     ai:
-      enabled: false
+      enabled: true
       # Where the frontend sends /mcp. Empty: http://<release>-datahub-ai-service:9005. Set it when
       # datahub-ai-service's fullnameOverride, nameOverride or service.port moves that Service.
       serviceUrl: ""
       mcpServer:
-        # DataHub's built-in MCP server (GMS's MCP_SERVER_ENABLED). Off by default, as in
-        # DataHub: /mcp answers 404 and the UI hides the MCP settings page and the Connect AI Tools
-        # home page module. true turns them on; it needs enabled above.
-        enabled: false
+        # DataHub's built-in MCP server (GMS's MCP_SERVER_ENABLED). On by default, as in DataHub
+        # v1.10.0: /mcp, the MCP settings page and the Connect AI Tools home page module. false
+        # turns them off (/mcp answers 404 and the UI hides both); true needs enabled above.
+        enabled: true
 
     ## Enables always emitting a MCL even when no changes are detected. Used for Time Based Lineage when no changes occur.
     alwaysEmitChangeLog: false

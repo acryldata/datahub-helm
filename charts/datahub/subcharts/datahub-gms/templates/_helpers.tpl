@@ -278,10 +278,10 @@ Headless Hazelcast service name shared by search cache (multi-replica) and entit
 {{- end -}}
 
 {{/*
-Hazelcast cluster required when GMS runs distributed search cache (replicaCount > 1) or entity graph cache.
+Hazelcast is required by default for GMS, including single-replica deployments.
 */}}
 {{- define "datahub-gms.hazelcast.required" -}}
-{{- if or (gt (.Values.replicaCount | int) 1) (eq (include "datahub.entity-graph-cache.enabled" .) "true") -}}true{{- end -}}
+true
 {{- end -}}
 
 {{/*

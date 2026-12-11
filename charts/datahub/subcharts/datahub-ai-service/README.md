@@ -2,8 +2,8 @@
 
 A Helm chart for DataHub's AI service, which serves DataHub's MCP tools at `/mcp`. Clients reach
 it through the DataHub frontend, which proxies `<frontend host>/mcp` to it. In the `datahub` chart
-it is switched by `global.datahub.ai.enabled`, off by default because the image is published from
-DataHub v1.10.0. See the `datahub` chart's README,
+it is switched by `global.datahub.ai.enabled`, on by default; its image is published from DataHub
+v1.10.0. See the `datahub` chart's README,
 section "MCP server (datahub-ai-service)", for proxy timeouts, rate limiting and NetworkPolicy.
 
 ## Chart Values

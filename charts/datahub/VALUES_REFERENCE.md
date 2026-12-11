@@ -1307,8 +1307,8 @@ GMS-only, opt-in cache for domain/container/glossary hierarchies and group membe
 <tr>
 <td><code>global.datahub.ai.enabled</code></td>
 <td>boolean</td>
-<td><code>false</code></td>
-<td>Deploy the <code>datahub-ai-service</code> subchart, which serves MCP at <code>&lt;frontend host&gt;/mcp</code>, and set the frontend's <code>DATAHUB_AI_SERVICE_URL</code>. Needs DataHub v1.10.0 or later, the first release with its image. While <code>false</code>, <code>/mcp</code> answers 404.</td>
+<td><code>true</code></td>
+<td>Deploy the <code>datahub-ai-service</code> subchart, which serves MCP at <code>&lt;frontend host&gt;/mcp</code>, and set the frontend's <code>DATAHUB_AI_SERVICE_URL</code>. Needs DataHub v1.10.0 or later, the first release with its image: set <code>false</code> to run an older version. While <code>false</code>, <code>/mcp</code> answers 404.</td>
 </tr>
 <tr>
 <td><code>global.datahub.ai.serviceUrl</code></td>
@@ -1319,8 +1319,8 @@ GMS-only, opt-in cache for domain/container/glossary hierarchies and group membe
 <tr>
 <td><code>global.datahub.ai.mcpServer.enabled</code></td>
 <td>boolean</td>
-<td><code>false</code></td>
-<td>Turn on DataHub's built-in MCP server: sets GMS's <code>MCP_SERVER_ENABLED</code>, which serves <code>/mcp</code> and shows the MCP settings page and the Connect AI Tools home page module. Off by default; needs <code>global.datahub.ai.enabled</code>.</td>
+<td><code>true</code></td>
+<td>Turn on DataHub's built-in MCP server: sets GMS's <code>MCP_SERVER_ENABLED</code>, which serves <code>/mcp</code> and shows the MCP settings page and the Connect AI Tools home page module. Needs <code>global.datahub.ai.enabled</code>.</td>
 </tr>
 <tr>
 <td><code>global.datahub.metadata_service_authentication.systemClientId</code></td>
